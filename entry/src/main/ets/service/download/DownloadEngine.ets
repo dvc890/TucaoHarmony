@@ -13,6 +13,7 @@
  * - 更新弹幕：updateDanmu 重拉指定分集 danmu.xml，全部成功才返回 true
  * - 通知动作回传：DownloadForegroundService.onPauseAll/onCancelActive 钩子由本引擎接线
  */
+import { util } from '@kit.ArkTS';
 import { rcp } from '@kit.RemoteCommunicationKit';
 import { fileIo, fileUri, fileShare } from '@kit.CoreFileKit';
 import { Video, Part, Durl, DownloadStatus, JsonCoerce } from '../../model/entity/BaseEntities';
@@ -20,6 +21,7 @@ import { VideoRepository } from '../../model/repository/VideoRepository';
 import { TucaoApiClient } from '../../service/api/TucaoApiClient';
 import { DownloadTask, DownloadDirSetting, DownloadDirStore } from '../../model/entity/DownloadEntities';
 import { DownloadForegroundService } from './DownloadForegroundService';
+import { writeCacheFile } from '../../data/CacheFile';
 import { JsonFileStore } from '../../data/JsonFileStore';
 import { EventBus } from '../../common/EventBus';
 import { AppContextHolder } from '../../common/GlobalState';
@@ -637,13 +639,8 @@ export class DownloadEngine {
         return false;
       }
       const path: string = `${partDir}/${DownloadPath.DANMU_FILE}`;
-      const file: fileIo.File =
-        fileIo.openSync(path, fileIo.OpenMode.READ_WRITE | fileIo.OpenMode.CREATE | fileIo.OpenMode.TRUNC);
-      try {
-        fileIo.writeSync(file.fd, xml);
-      } finally {
-        fileIo.closeSync(file);
-      }
+      const encoded: Uint8Array = util.TextEncoder.create('utf-8').encodeInto(xml);
+      await writeCacheFile(path, encoded.buffer as ArrayBuffer);
       return true;
     } catch (err) {
       return false;
