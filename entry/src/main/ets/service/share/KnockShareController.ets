@@ -20,6 +20,7 @@ import { common } from '@kit.AbilityKit';
 import { deviceInfo, BusinessError } from '@kit.BasicServicesKit';
 import { window } from '@kit.ArkUI';
 import { hilog } from '@kit.PerformanceAnalysisKit';
+import { writeCacheFile } from '../../data/CacheFile';
 import { Video } from '../../model/entity/BaseEntities';
 import { Host } from '../../common/Constants';
 import { AppContextHolder } from '../../common/GlobalState';
@@ -224,18 +225,19 @@ export class KnockShareController {
     if (cached.length > 0) {
       return cached;
     }
+    const url: string = video.thumb;
     const dir: string = `${context.cacheDir}/share_thumb`;
-    const path: string = `${dir}/thumb_${video.hid}.${KnockShareController.thumbExt(video.thumb)}`;
+    const path: string = `${dir}/thumb_${video.hid}.${KnockShareController.thumbExt(url)}`;
     const client: http.HttpRequest = http.createHttp();
     try {
-      if (!fileIo.accessSync(dir)) {
-        fileIo.mkdirSync(dir, true);
+      if (!(await fileIo.access(dir))) {
+        await fileIo.mkdir(dir, true);
       }
-      if (fileIo.accessSync(path)) {
-        this.cacheThumb(video.thumb, path);
+      if (await fileIo.access(path)) {
+        this.cacheThumb(url, path);
         return path;
       }
-      const response: http.HttpResponse = await client.request(video.thumb, {
+      const response: http.HttpResponse = await client.request(url, {
         method: http.RequestMethod.GET,
         connectTimeout: 6000,
         readTimeout: 8000,
@@ -245,14 +247,8 @@ export class KnockShareController {
         hilog.warn(LOG_DOMAIN, LOG_TAG, `thumb bad response: ${response.responseCode}`);
         return '';
       }
-      const file: fileIo.File = fileIo.openSync(path,
-        fileIo.OpenMode.READ_WRITE | fileIo.OpenMode.CREATE | fileIo.OpenMode.TRUNC);
-      try {
-        fileIo.writeSync(file.fd, response.result);
-      } finally {
-        fileIo.closeSync(file);
-      }
-      this.cacheThumb(video.thumb, path);
+      await writeCacheFile(path, response.result);
+      this.cacheThumb(url, path);
       hilog.info(LOG_DOMAIN, LOG_TAG, `thumb downloaded: ${path}`);
       return path;
     } catch (err) {
